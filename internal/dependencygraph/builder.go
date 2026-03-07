@@ -45,6 +45,9 @@ func addServiceEdges(g *Graph, svc *manifest.ParsedManifest, all []manifest.Pars
 			m.Kind != "ReplicaSet" && m.Kind != "Pod" {
 			continue
 		}
+		if m.Namespace != svc.Namespace {
+			continue
+		}
 		var podLabels map[string]string
 		if m.Kind == "Pod" {
 			podLabels = nestedStringMap(m.Raw, "metadata", "labels")
