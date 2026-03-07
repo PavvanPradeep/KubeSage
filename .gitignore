@@ -30,8 +30,6 @@ go.work.sum
 _tmp/
 # build artifacts
 build/
-cli
-
 # Editor/IDE
 # .idea/
 # .vscode/
