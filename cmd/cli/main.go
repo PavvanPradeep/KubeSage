@@ -7,10 +7,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
+
 func main() {
 	root := &cobra.Command{
 		Use:   "kubesage",
-		Short: "AI-assisted Kubernetes reliability platform",
+		Short: "AI-assisted Kubernetes reliability tool",
 	}
 
 	root.AddCommand(analyzeCmd())
@@ -24,29 +25,7 @@ func main() {
 	}
 }
 
-func analyzeCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "analyze [files...]",
-		Short: "Analyze Kubernetes manifests for configuration issues",
-		Args:  cobra.MinimumNArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Printf("[stub] analyze: %v\n", args)
-		},
-	}
-}
 
-func predictCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "predict [files...]",
-		Short: "Predict deployment risk before applying manifests",
-		Args:  cobra.MinimumNArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Printf("[stub] predict: %v\n", args)
-		},
-	}
-	cmd.Flags().String("kubeconfig", "", "Path to kubeconfig file")
-	return cmd
-}
 
 func fixCmd() *cobra.Command {
 	cmd := &cobra.Command{
