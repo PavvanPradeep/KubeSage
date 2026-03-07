@@ -294,7 +294,12 @@ func envFromRefs(podSpec map[string]interface{}, refType string) []string {
 func ingressBackendServices(raw map[string]interface{}) []string {
 	var names []string
 
-	rules, _ := nestedMap(raw, "spec")["rules"].([]interface{})
+	spec := nestedMap(raw, "spec")
+	if spec == nil {
+		return names
+	}
+
+	rules, _ := spec["rules"].([]interface{})
 	for _, r := range rules {
 		rule, ok := r.(map[string]interface{})
 		if !ok {
