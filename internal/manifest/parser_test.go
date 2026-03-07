@@ -79,15 +79,14 @@ func TestParseFile_NotFound(t *testing.T) {
 }
 
 func TestParseBytes_UnknownKind(t *testing.T) {
-	yaml := []byte(`
-		apiVersion: custom.io/v1
-		kind: MyCustomResource
-		metadata:
-		name: my-resource
-		namespace: prod
-		spec:
-		foo: bar
-	`)
+	yaml := []byte(`apiVersion: custom.io/v1
+kind: MyCustomResource
+metadata:
+  name: my-resource
+  namespace: prod
+spec:
+  foo: bar
+`)
 	result, err := ParseBytes(yaml)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
