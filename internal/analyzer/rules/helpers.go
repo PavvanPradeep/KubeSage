@@ -81,6 +81,36 @@ func nestedBool(obj map[string]interface{}, keys ...string) (bool, bool) {
 	return false, false
 }
 
+// nestedStringMap walks a nested map and returns a map[string]string at the leaf.
+func nestedStringMap(obj map[string]interface{}, keys ...string) map[string]string {
+	cur := obj
+	for i, k := range keys {
+		if i == len(keys)-1 {
+			v, ok := cur[k]
+			if !ok {
+				return nil
+			}
+			raw, ok := v.(map[string]interface{})
+			if !ok {
+				return nil
+			}
+			result := make(map[string]string, len(raw))
+			for rk, rv := range raw {
+				if s, ok := rv.(string); ok {
+					result[rk] = s
+				}
+			}
+			return result
+		}
+		next, ok := cur[k].(map[string]interface{})
+		if !ok {
+			return nil
+		}
+		cur = next
+	}
+	return nil
+}
+
 // nestedInt64 retrieves an int64 at a nested path.
 func nestedInt64(obj map[string]interface{}, keys ...string) (int64, bool) {
 	current := obj

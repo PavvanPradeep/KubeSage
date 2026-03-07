@@ -8,7 +8,7 @@ import (
 )
 
 func TestNewDefaultAnalyzer_LatestTag(t *testing.T) {
-	engine := analyzer.NewDefaultAnalyzer()
+	engine := analyzer.NewDefaultAnalyzer(nil)
 
 	manifests := []manifest.ParsedManifest{
 		{
@@ -57,7 +57,7 @@ func TestNewDefaultAnalyzer_LatestTag(t *testing.T) {
 }
 
 func TestNewDefaultAnalyzer_CleanManifest(t *testing.T) {
-	engine := analyzer.NewDefaultAnalyzer()
+	engine := analyzer.NewDefaultAnalyzer(nil)
 
 	manifests := []manifest.ParsedManifest{
 		{
