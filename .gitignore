@@ -27,6 +27,11 @@ go.work.sum
 # env file
 .env
 
+_tmp/
+# build artifacts
+build/
+cli
+
 # Editor/IDE
 # .idea/
 # .vscode/
