@@ -27,21 +27,6 @@ func main() {
 
 
 
-func fixCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "fix [file]",
-		Short: "Auto-fix manifest issues using AI",
-		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Printf("[stub] fix: %v\n", args)
-		},
-	}
-	cmd.Flags().String("output", "", "Write fixed YAML to file instead of stdout")
-	cmd.Flags().Bool("diff", false, "Show diff between original and fixed")
-	cmd.Flags().Bool("explain", false, "Print AI explanation of changes")
-	return cmd
-}
-
 func debugCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "debug [pod|deployment] [name]",
