@@ -1,14 +1,17 @@
 package kube
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8stypes "k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -111,4 +114,67 @@ func (c *Client) ListSecrets(ctx context.Context, namespace string) ([]corev1.Se
 		return nil, err
 	}
 	return list.Items, nil
+}
+
+// Clientset returns the underlying kubernetes.Interface for consumers that need
+// direct access (e.g. informer factories).
+func (c *Client) Clientset() kubernetes.Interface {
+	return c.cs
+}
+
+func (c *Client) GetPod(ctx context.Context, namespace, name string) (*corev1.Pod, error) {
+	return c.cs.CoreV1().Pods(namespace).Get(ctx, name, metav1.GetOptions{})
+}
+
+// GetPodLogs fetches the last tailLines log lines for containerName.
+// Returns an empty string (no error) when the container has not produced logs yet.
+func (c *Client) GetPodLogs(ctx context.Context, namespace, podName, containerName string, tailLines int64) (string, error) {
+	opts := &corev1.PodLogOptions{
+		Container: containerName,
+		TailLines: &tailLines,
+	}
+	stream, err := c.cs.CoreV1().Pods(namespace).GetLogs(podName, opts).Stream(ctx)
+	if err != nil {
+		// Non-fatal: container may not have started yet.
+		return "", nil
+	}
+	defer stream.Close()
+
+	buf := new(bytes.Buffer)
+	if _, err := io.Copy(buf, stream); err != nil {
+		return "", fmt.Errorf("read pod logs: %w", err)
+	}
+	return buf.String(), nil
+}
+
+func (c *Client) DeletePod(ctx context.Context, namespace, name string) error {
+	return c.cs.CoreV1().Pods(namespace).Delete(ctx, name, metav1.DeleteOptions{})
+}
+
+func (c *Client) ListDeployments(ctx context.Context, namespace string, opts metav1.ListOptions) ([]appsv1.Deployment, error) {
+	list, err := c.cs.AppsV1().Deployments(namespace).List(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return list.Items, nil
+}
+
+// PatchDeployment applies a JSON merge patch to the named deployment.
+func (c *Client) PatchDeployment(ctx context.Context, namespace, name string, patch []byte) (*appsv1.Deployment, error) {
+	return c.cs.AppsV1().Deployments(namespace).Patch(
+		ctx, name, k8stypes.MergePatchType, patch, metav1.PatchOptions{},
+	)
+}
+
+// ScaleDeployment sets spec.replicas on the named deployment via a merge patch.
+func (c *Client) ScaleDeployment(ctx context.Context, namespace, name string, replicas int32) error {
+	patch := []byte(fmt.Sprintf(`{"spec":{"replicas":%d}}`, replicas))
+	_, err := c.cs.AppsV1().Deployments(namespace).Patch(
+		ctx, name, k8stypes.MergePatchType, patch, metav1.PatchOptions{},
+	)
+	return err
+}
+
+func (c *Client) GetNode(ctx context.Context, name string) (*corev1.Node, error) {
+	return c.cs.CoreV1().Nodes().Get(ctx, name, metav1.GetOptions{})
 }

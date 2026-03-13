@@ -17,7 +17,6 @@ type Client interface {
 }
 
 // ProviderFactory creates a Client for a given apiKey and baseURL.
-// If baseURL is empty the factory should fall back to its default endpoint.
 type ProviderFactory func(apiKey, baseURL string) Client
 
 // providerRegistry maps provider names to their factories; guarded by registryMu.
@@ -27,7 +26,6 @@ var (
 )
 
 // RegisterProvider adds or replaces the factory for the given provider name.
-// Safe to call concurrently. Use in init() to plug in custom backends.
 func RegisterProvider(name Provider, factory ProviderFactory) {
 	registryMu.Lock()
 	defer registryMu.Unlock()
