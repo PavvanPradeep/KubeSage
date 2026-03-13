@@ -13,6 +13,7 @@ import (
 	"KubeSage/internal/manifest"
 	"KubeSage/internal/prediction"
 	"KubeSage/pkg/kube"
+	"KubeSage/pkg/utils"
 )
 
 func predictCmd() *cobra.Command {
@@ -22,14 +23,15 @@ func predictCmd() *cobra.Command {
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			kubeconfig, _ := cmd.Flags().GetString("kubeconfig")
-			return runPredict(args, kubeconfig)
+			format, _ := cmd.Flags().GetString("output-format")
+			return runPredict(args, kubeconfig, format)
 		},
 	}
 	cmd.Flags().String("kubeconfig", "", "Path to kubeconfig file")
 	return cmd
 }
 
-func runPredict(paths []string, kubeconfig string) error {
+func runPredict(paths []string, kubeconfig, format string) error {
 	ctx := context.Background()
 	var allManifests []manifest.ParsedManifest
 
@@ -49,10 +51,14 @@ func runPredict(paths []string, kubeconfig string) error {
 	engine := analyzer.NewDefaultAnalyzer(graph)
 	issues := engine.Analyze(allManifests)
 
+	// Apply config filtering and severity overrides before feeding into prediction.
+	issues = globalCfg.FilterIssues(issues)
+	issues = globalCfg.ApplySeverityOverrides(issues)
+
 	// Broken dependency edges.
 	brokenEdges := graph.FindBrokenEdges()
 
-	// Cluster context (optional).
+	// Cluster context (optional — requires a reachable cluster).
 	var clusterChecks []clustercontext.ClusterCheck
 	if kubeconfig != "" || os.Getenv("KUBECONFIG") != "" {
 		client, err := kube.NewClientFromFlags()
@@ -69,7 +75,10 @@ func runPredict(paths []string, kubeconfig string) error {
 	}
 
 	result := prediction.Predict(issues, brokenEdges, clusterChecks)
-	printPrediction(result)
+
+	if err := utils.WriteOutput(format, result, func() { printPrediction(result) }); err != nil {
+		return err
+	}
 
 	if result.OverallRisk == prediction.RiskHigh || result.OverallRisk == prediction.RiskCritical {
 		os.Exit(1)

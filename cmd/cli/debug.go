@@ -14,6 +14,7 @@ import (
 
 	"KubeSage/internal/remediation"
 	"KubeSage/pkg/kube"
+	"KubeSage/pkg/utils"
 )
 
 func debugCmd() *cobra.Command {
@@ -26,7 +27,8 @@ func debugCmd() *cobra.Command {
 			kubeconfig, _ := cmd.Flags().GetString("kubeconfig")
 			doRemediate, _ := cmd.Flags().GetBool("remediate")
 			autoRemediate, _ := cmd.Flags().GetBool("auto-remediate")
-			return runDebug(args[0], args[1], ns, kubeconfig, doRemediate, autoRemediate)
+			format, _ := cmd.Flags().GetString("output-format")
+			return runDebug(args[0], args[1], ns, kubeconfig, format, doRemediate, autoRemediate)
 		},
 	}
 	cmd.Flags().String("namespace", "default", "Kubernetes namespace")
@@ -36,7 +38,7 @@ func debugCmd() *cobra.Command {
 	return cmd
 }
 
-func runDebug(resourceType, name, namespace, kubeconfig string, doRemediate, autoRemediate bool) error {
+func runDebug(resourceType, name, namespace, kubeconfig, format string, doRemediate, autoRemediate bool) error {
 	ctx := context.Background()
 
 	client, err := buildKubeClient(kubeconfig)
@@ -46,9 +48,9 @@ func runDebug(resourceType, name, namespace, kubeconfig string, doRemediate, aut
 
 	switch strings.ToLower(resourceType) {
 	case "pod":
-		return debugSinglePod(ctx, client, namespace, name, doRemediate, autoRemediate)
+		return debugSinglePod(ctx, client, namespace, name, format, doRemediate, autoRemediate)
 	case "deployment":
-		return debugDeployment(ctx, client, namespace, name, doRemediate, autoRemediate)
+		return debugDeployment(ctx, client, namespace, name, format, doRemediate, autoRemediate)
 	default:
 		return fmt.Errorf("unsupported resource type %q — use 'pod' or 'deployment'", resourceType)
 	}
@@ -57,7 +59,7 @@ func runDebug(resourceType, name, namespace, kubeconfig string, doRemediate, aut
 func debugSinglePod(
 	ctx context.Context,
 	client *kube.Client,
-	namespace, podName string,
+	namespace, podName, format string,
 	doRemediate, autoRemediate bool,
 ) error {
 	report, err := remediation.DebugPod(ctx, client, namespace, podName)
@@ -65,7 +67,9 @@ func debugSinglePod(
 		return err
 	}
 
-	printDebugReport(report)
+	if err := utils.WriteOutput(format, report, func() { printDebugReport(report) }); err != nil {
+		return err
+	}
 
 	if doRemediate || autoRemediate {
 		return applyOrPromptRemediation(ctx, client, report, autoRemediate)
@@ -77,7 +81,7 @@ func debugSinglePod(
 func debugDeployment(
 	ctx context.Context,
 	client *kube.Client,
-	namespace, deployName string,
+	namespace, deployName, format string,
 	doRemediate, autoRemediate bool,
 ) error {
 	deploy, err := client.GetDeployment(ctx, namespace, deployName)
@@ -97,7 +101,7 @@ func debugDeployment(
 			continue
 		}
 		anyFailing = true
-		if err := debugSinglePod(ctx, client, namespace, pod.Name, doRemediate, autoRemediate); err != nil {
+		if err := debugSinglePod(ctx, client, namespace, pod.Name, format, doRemediate, autoRemediate); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: debug pod %s: %v\n", pod.Name, err)
 		}
 		fmt.Println()
@@ -144,7 +148,11 @@ func applyOrPromptRemediation(
 		fmt.Printf("  %d. [%s] %s\n", i+1, safeLabel, r.Description)
 	}
 
-	cfg := remediation.RemediationConfig{MaxRetries: 3, CooldownSecs: 300, AutoApprove: true}
+	cfg := remediation.RemediationConfig{
+		MaxRetries:   globalCfg.Remediation.MaxRetries,
+		CooldownSecs: globalCfg.Remediation.CooldownSeconds,
+		AutoApprove:  true, // callers of ApplyRemediation have already obtained consent
+	}
 	remediator := remediation.NewRemediator(cfg)
 
 	if autoApply {

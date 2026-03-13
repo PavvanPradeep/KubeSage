@@ -4,11 +4,11 @@ import "time"
 
 // DebugReport is the result of diagnosing a failing pod.
 type DebugReport struct {
-	PodName     string
-	Namespace   string
-	RootCause   string
-	Evidence    []string
-	Suggestions []string
+	PodName     string   `json:"pod_name"`
+	Namespace   string   `json:"namespace"`
+	RootCause   string   `json:"root_cause"`
+	Evidence    []string `json:"evidence"`
+	Suggestions []string `json:"suggestions"`
 }
 
 // RemediationAction is a specific corrective action.

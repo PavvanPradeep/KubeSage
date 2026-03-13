@@ -13,12 +13,12 @@ const (
 
 // Issue represents a single problem found in a manifest.
 type Issue struct {
-	Rule       string
-	Severity   Severity
-	Resource   string
-	Field      string
-	Message    string
-	Suggestion string
+	Rule       string   `json:"rule"`
+	Severity   Severity `json:"severity"`
+	Resource   string   `json:"resource,omitempty"`
+	Field      string   `json:"field,omitempty"`
+	Message    string   `json:"message,omitempty"`
+	Suggestion string   `json:"suggestion,omitempty"`
 }
 
 // Rule is the interface every analysis rule must implement.

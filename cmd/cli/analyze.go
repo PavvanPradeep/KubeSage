@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -10,20 +11,25 @@ import (
 	"KubeSage/internal/dependencygraph"
 	"KubeSage/internal/manifest"
 	"KubeSage/pkg/rules"
+	"KubeSage/pkg/utils"
 )
 
 func analyzeCmd() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "analyze [files...]",
 		Short: "Analyze Kubernetes manifests for configuration issues",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runAnalyze(args)
+			format, _ := cmd.Flags().GetString("output-format")
+			rulesDir, _ := cmd.Flags().GetString("rules-dir")
+			return runAnalyze(args, format, rulesDir)
 		},
 	}
+	cmd.Flags().String("rules-dir", "", "Directory of YAML rule definitions to load in addition to built-in rules")
+	return cmd
 }
 
-func runAnalyze(paths []string) error {
+func runAnalyze(paths []string, format, rulesDir string) error {
 	var allManifests []manifest.ParsedManifest
 
 	for _, path := range paths {
@@ -39,14 +45,38 @@ func runAnalyze(paths []string) error {
 
 	graph := dependencygraph.BuildGraph(allManifests)
 	engine := analyzer.NewDefaultAnalyzer(graph)
+
+	// Load and register any extra YAML-defined rules from the specified directory.
+	if rulesDir != "" {
+		extra, err := rules.LoadYAMLRules(rulesDir)
+		if err != nil {
+			return fmt.Errorf("loading rules from %s: %w", rulesDir, err)
+		}
+		for _, r := range extra {
+			engine.Register(r)
+			slog.Info("loaded custom rule", "name", r.Name())
+		}
+	}
+
 	issues := engine.Analyze(allManifests)
 
+	// Apply config: drop disabled rules and honour severity overrides.
+	issues = globalCfg.FilterIssues(issues)
+	issues = globalCfg.ApplySeverityOverrides(issues)
+
+	output := utils.AnalysisOutput{Issues: issues, Total: len(issues)}
+
 	if len(issues) == 0 {
+		if format == "json" || format == "yaml" {
+			return utils.WriteOutput(format, output, nil)
+		}
 		fmt.Println("No issues found.")
 		return nil
 	}
 
-	printIssues(issues)
+	if err := utils.WriteOutput(format, output, func() { utils.FormatTable(issues) }); err != nil {
+		return err
+	}
 
 	for _, issue := range issues {
 		if issue.Severity == rules.SeverityHigh || issue.Severity == rules.SeverityCritical {
@@ -54,23 +84,4 @@ func runAnalyze(paths []string) error {
 		}
 	}
 	return nil
-}
-
-func printIssues(issues []rules.Issue) {
-	for _, issue := range issues {
-		fmt.Printf("[%s] %s\n", issue.Severity, issue.Rule)
-		if issue.Resource != "" {
-			fmt.Printf("  Resource: %s\n", issue.Resource)
-		}
-		if issue.Field != "" {
-			fmt.Printf("  Field:    %s\n", issue.Field)
-		}
-		if issue.Message != "" {
-			fmt.Printf("  Message:  %s\n", issue.Message)
-		}
-		if issue.Suggestion != "" {
-			fmt.Printf("  Fix:      %s\n", issue.Suggestion)
-		}
-		fmt.Println()
-	}
 }
