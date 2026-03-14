@@ -84,6 +84,33 @@ Detects: `CrashLoopBackOff`, `OOMKilled`, `ImagePullBackOff`, `FailedScheduling`
 
 ---
 
+### watch
+
+Continuously watch a namespace (or a single deployment) for pod failures and optionally remediate them as they occur.
+
+```bash
+kubesage watch --namespace production
+kubesage watch --namespace production --deployment api-server --auto-remediate
+kubesage watch --namespace staging --kubeconfig ~/.kube/staging.yaml --remediate
+```
+
+For each failure the watcher:
+1. Prints a one-line alert (pod, state, timestamp).
+2. Runs the same debug engine as `debug` and prints the root-cause report.
+3. Optionally applies remediations per `--remediate` / `--auto-remediate`.
+
+Events are deduplicated per pod+state on a 2-minute cooldown. Press **Ctrl+C** to stop.
+
+| Flag | Default | Description |
+|---|---|---|
+| `--namespace` | `default` | Namespace to watch |
+| `--deployment` | _(empty)_ | Scope to pods of this deployment only |
+| `--kubeconfig` | _(empty)_ | Path to kubeconfig file |
+| `--remediate` | `false` | Interactively prompt per failure |
+| `--auto-remediate` | `false` | Auto-apply safe remediations |
+
+---
+
 ## Global flags
 
 | Flag | Description |

@@ -33,6 +33,7 @@ func main() {
 	root.AddCommand(predictCmd())
 	root.AddCommand(fixCmd())
 	root.AddCommand(debugCmd())
+	root.AddCommand(watchCmd())
 
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
