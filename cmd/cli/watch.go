@@ -105,7 +105,11 @@ func buildWatchHandler(
 		report, err := remediation.DebugPod(ctx, client, event.Namespace, event.PodName)
 		if err != nil {
 			slog.Warn("debug pod failed", "pod", event.PodName, "err", err)
-			return
+			report = &remediation.DebugReport{
+				PodName:   event.PodName,
+				Namespace: event.Namespace,
+				RootCause: string(event.State),
+			}
 		}
 
 		promptMu.Lock()

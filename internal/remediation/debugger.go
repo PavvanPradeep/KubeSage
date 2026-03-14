@@ -107,11 +107,24 @@ func analyze(
 
 	return report
 }
-
-// ---- failure state predicates ----
-
 func isCrashLoop(cs corev1.ContainerStatus) bool {
-	return cs.State.Waiting != nil && cs.State.Waiting.Reason == "CrashLoopBackOff"
+	// Check if currently in CrashLoopBackOff waiting state
+	if cs.State.Waiting != nil && cs.State.Waiting.Reason == "CrashLoopBackOff" {
+		return true
+	}
+	if cs.RestartCount > 0 {
+		// Check if last termination was abnormal
+		if t := cs.LastTerminationState.Terminated; t != nil {
+			if t.ExitCode != 0 && t.Reason != "Error" {
+				return true
+			}
+		}
+		// Check if currently terminated with non-zero exit code
+		if t := cs.State.Terminated; t != nil && t.ExitCode != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func isImagePullBackOff(cs corev1.ContainerStatus) bool {

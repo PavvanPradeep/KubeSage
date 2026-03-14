@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: missing-cm-deployment
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: missing-cm
+  template:
+    metadata:
+      labels:
+        app: missing-cm
+    spec:
+      containers:
+      - name: app
+        image: nginx:1.25.3
+        envFrom:
+        - configMapRef:
+            name: this-configmap-does-not-exist
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"

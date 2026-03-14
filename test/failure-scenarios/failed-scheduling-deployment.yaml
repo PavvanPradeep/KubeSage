@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: failed-scheduling-deployment
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: failed-scheduling
+  template:
+    metadata:
+      labels:
+        app: failed-scheduling
+    spec:
+      containers:
+      - name: app
+        image: nginx:1.25.3
+        resources:
+          requests:
+            memory: "64Gi"  # This will likely exceed node capacity
+            cpu: "16000m"
+          limits:
+            memory: "128Gi"
+            cpu: "32000m"

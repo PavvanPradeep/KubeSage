@@ -34,59 +34,208 @@ func SuggestRemediation(report *DebugReport) []Remediation {
 
 	switch report.RootCause {
 	case "CrashLoopBackOff":
-		return []Remediation{
+		// Suggest multiple remediations for crash loop back off
+		rems := []Remediation{
 			{
 				Action:      ActionRestartPod,
 				Target:      target,
-				Description: "Delete the pod so Kubernetes recreates it",
+				Description: "Delete the pod so Kubernetes recreates it (may fix transient errors)",
 				Safe:        true,
 			},
 		}
+		
+		// Check evidence for specific issues
+		for _, evidence := range report.Evidence {
+			if strings.Contains(strings.ToLower(evidence), "connection refused") {
+				rems = append(rems, Remediation{
+					Action:      ActionRestartPod,
+					Target:      target,
+					Description: "Restart pod and check downstream service connectivity",
+					Safe:        true,
+				})
+			}
+			if strings.Contains(strings.ToLower(evidence), "panic") || strings.Contains(strings.ToLower(evidence), "fatal") {
+				rems = append(rems, Remediation{
+					Action:      ActionManualIntervention,
+					Target:      target,
+					Description: "Application error detected in logs - fix the application code",
+					Safe:        false,
+				})
+			}
+		}
+		
+		return rems
 
 	case "OOMKilled":
-		return []Remediation{
+		// For OOMKilled, suggest both restart and memory limit increase
+		rems := []Remediation{
 			{
 				Action:      ActionRestartPod,
 				Target:      target,
-				Description: "Restart the pod to recover service",
+				Description: "Restart the pod to temporarily recover service",
 				Safe:        true,
 			},
-			// ActionPatchDeploy requires Params["deploy"] and Params["patch"] which are
-			// not available without deployment context; apply manually via `kubectl patch`.
+			{
+				Action:      ActionManualIntervention,
+				Target:      target,
+				Description: "Increase memory limits in deployment resources.limits.memory",
+				Safe:        false,
+			},
+			{
+				Action:      ActionActionProfile,
+				Target:      target,
+				Description: "Profile application for memory leaks",
+				Safe:        false,
+			},
 		}
+		return rems
 
 	case "ImagePullBackOff":
-		return []Remediation{
+		// For ImagePullBackOff, suggest different remediations based on evidence
+		rems := []Remediation{
 			{
+				Action:      ActionManualIntervention,
+				Target:      target,
+				Description: "Verify and fix the image name and tag in deployment spec",
+				Safe:        false,
+			},
+		}
+		
+		// Check evidence for auth vs not found
+		for _, evidence := range report.Evidence {
+			lower := strings.ToLower(evidence)
+			if strings.Contains(lower, "unauthorized") || strings.Contains(lower, "401") || strings.Contains(lower, "denied") {
+				rems = append(rems, Remediation{
+					Action:      ActionManualIntervention,
+					Target:      target,
+					Description: "Add or update imagePullSecret with valid registry credentials",
+					Safe:        false,
+				})
+			}
+			if strings.Contains(lower, "not found") || strings.Contains(lower, "manifest unknown") {
+				rems = append(rems, Remediation{
+					Action:      ActionManualIntervention,
+					Target:      target,
+					Description: "Push the image to the registry or use a valid image tag",
+					Safe:        false,
+				})
+			}
+		}
+		
+		// Only suggest recreate if evidence suggests it might work
+		if len(rems) == 1 {
+			rems = append(rems, Remediation{
 				Action:      ActionRecreatePod,
 				Target:      target,
 				Description: "Recreate pod after fixing the image reference or credentials",
 				Safe:        false,
-			},
+			})
 		}
+		
+		return rems
 
 	case "FailedScheduling":
-		return []Remediation{
+		// For FailedScheduling, suggest various remediations based on evidence
+		rems := []Remediation{
 			{
-				Action:      ActionScaleUp,
+				Action:      ActionManualIntervention,
 				Target:      target,
-				Description: "Scale up the deployment replica count to trigger rescheduling",
+				Description: "Review scheduling constraints and node resources",
 				Safe:        false,
 			},
 		}
+		
+		// Check evidence for specific resource issues
+		for _, evidence := range report.Evidence {
+			lower := strings.ToLower(evidence)
+			if strings.Contains(lower, "insufficient memory") {
+				rems = append(rems, Remediation{
+					Action:      ActionManualIntervention,
+					Target:      target,
+					Description: "Reduce memory requests or add nodes with more available memory",
+					Safe:        false,
+				})
+			}
+			if strings.Contains(lower, "insufficient cpu") {
+				rems = append(rems, Remediation{
+					Action:      ActionManualIntervention,
+					Target:      target,
+					Description: "Reduce CPU requests or add nodes with more available CPU",
+					Safe:        false,
+				})
+			}
+			if strings.Contains(lower, "taint") || strings.Contains(lower, "toleration") {
+				rems = append(rems, Remediation{
+					Action:      ActionManualIntervention,
+					Target:      target,
+					Description: "Add tolerations to the pod spec to match node taints",
+					Safe:        false,
+				})
+			}
+			if strings.Contains(lower, "affinity") {
+				rems = append(rems, Remediation{
+					Action:      ActionManualIntervention,
+					Target:      target,
+					Description: "Relax node affinity or anti-affinity rules",
+					Safe:        false,
+				})
+			}
+		}
+		
+		return rems
 
 	case "CreateContainerError":
-		return []Remediation{
+		// For CreateContainerError, suggest different remediations based on evidence
+		rems := []Remediation{
 			{
-				Action:      ActionRecreatePod,
+				Action:      ActionManualIntervention,
 				Target:      target,
-				Description: "Recreate pod after ensuring all referenced Secrets/ConfigMaps exist",
+				Description: "Create missing Secrets or ConfigMaps referenced in pod spec",
 				Safe:        false,
 			},
 		}
+		
+		// Check evidence for specific missing resources
+		for _, evidence := range report.Evidence {
+			lower := strings.ToLower(evidence)
+			if strings.Contains(lower, "secret") {
+				rems = append(rems, Remediation{
+					Action:      ActionManualIntervention,
+					Target:      target,
+					Description: "Create the missing Secret referenced in the pod spec",
+					Safe:        false,
+				})
+			}
+			if strings.Contains(lower, "configmap") {
+				rems = append(rems, Remediation{
+					Action:      ActionManualIntervention,
+					Target:      target,
+					Description: "Create the missing ConfigMap referenced in the pod spec",
+					Safe:        false,
+				})
+			}
+		}
+		
+		// Only suggest recreate if it might help after creating missing resources
+		rems = append(rems, Remediation{
+			Action:      ActionRecreatePod,
+			Target:      target,
+			Description: "Recreate pod after ensuring all referenced Secrets/ConfigMaps exist",
+			Safe:        false,
+		})
+		
+		return rems
 	}
 
-	return nil
+	// Unknown root cause - provide general suggestions
+	return []Remediation{
+		{
+			Action:      ActionManualIntervention,
+			Target:      target,
+			Description: "Review pod logs and events for more information",
+			Safe:        false,
+		},
+	}
 }
 
 // ApplyRemediation executes a Remediation against the cluster.
@@ -150,6 +299,18 @@ func (r *Remediator) execute(ctx context.Context, client *kube.Client, rem Remed
 		slog.Info("patching deployment", "namespace", namespace, "deploy", deployName)
 		_, err := client.PatchDeployment(ctx, namespace, deployName, []byte(patch))
 		return err
+
+	case ActionManualIntervention:
+		// This is a manual action - just log it and return success
+		slog.Info("manual intervention required", "action", rem.Description, "target", rem.Target)
+		fmt.Printf("Manual intervention required: %s\n", rem.Description)
+		return nil
+
+	case ActionActionProfile:
+		// This is a manual action - just log it and return success
+		slog.Info("application profiling recommended", "target", rem.Target)
+		fmt.Printf("Application profiling recommended for: %s\n", rem.Target)
+		return nil
 
 	default:
 		return fmt.Errorf("unknown action %q", rem.Action)

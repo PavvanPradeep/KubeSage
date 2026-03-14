@@ -15,10 +15,12 @@ type DebugReport struct {
 type RemediationAction string
 
 const (
-	ActionRestartPod  RemediationAction = "restart_pod"
-	ActionScaleUp     RemediationAction = "scale_up"
-	ActionPatchDeploy RemediationAction = "patch_deployment"
-	ActionRecreatePod RemediationAction = "recreate_pod"
+	ActionRestartPod         RemediationAction = "restart_pod"
+	ActionScaleUp            RemediationAction = "scale_up"
+	ActionPatchDeploy        RemediationAction = "patch_deployment"
+	ActionRecreatePod        RemediationAction = "recreate_pod"
+	ActionManualIntervention RemediationAction = "manual_intervention"
+	ActionActionProfile      RemediationAction = "profile_app"
 )
 
 // Remediation is a single suggested or applicable fix.

@@ -157,6 +157,7 @@ func applyOrPromptRemediation(
 
 	if autoApply {
 		// Only apply actions marked as safe.
+		appliedAny := false
 		for _, r := range rems {
 			if !r.Safe {
 				continue
@@ -165,8 +166,23 @@ func applyOrPromptRemediation(
 				fmt.Fprintf(os.Stderr, "remediation failed: %v\n", err)
 			} else {
 				fmt.Printf("Applied: %s\n", r.Description)
+				appliedAny = true
 			}
 		}
+		
+		// List manual intervention actions that weren't applied
+		if !appliedAny {
+			fmt.Println("\nNo safe remediations available - manual intervention required:")
+		} else {
+			fmt.Println("\nAdditional manual intervention may be required:")
+		}
+		
+		for _, r := range rems {
+			if !r.Safe {
+				fmt.Printf("  - %s\n", r.Description)
+			}
+		}
+		
 		return nil
 	}
 
@@ -197,6 +213,14 @@ func applyOrPromptRemediation(
 	}
 
 	selected := rems[idx-1]
+	
+	// Check if this is a manual intervention action
+	if selected.Action == remediation.ActionManualIntervention || selected.Action == remediation.ActionActionProfile {
+		fmt.Printf("Manual action noted: %s\n", selected.Description)
+		fmt.Println("Please implement the suggested fix manually, then recreate the pod if needed.")
+		return nil
+	}
+	
 	if err := remediator.ApplyRemediation(ctx, client, selected); err != nil {
 		return fmt.Errorf("apply remediation: %w", err)
 	}
